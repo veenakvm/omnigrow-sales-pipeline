@@ -15,7 +15,7 @@ The app is password-protected, and the AI key stays on the server.
 
 The `docs/` folder is a version that runs on GitHub Pages with no server:
 
-- Open **https://veenakvm.github.io/Omnigrow-Leadgeneration-App/**.
+- Open **https://veenakvm.github.io/omnigrow-sales-pipeline/**.
 - Press **Settings**, paste your Claude API key ([platform.claude.com](https://platform.claude.com) → API keys) and pick a model.
 - On the empty board, press **Load the 10 starter leads**.
 
@@ -34,7 +34,7 @@ Use this version if you want the same leads on every device, or a team using one
 You need three free accounts: GitHub (you have it), [Vercel](https://vercel.com) and the [Claude Console](https://platform.claude.com) for the API key.
 
 1. **Get a Claude API key.** In the [Claude Console](https://platform.claude.com), open **API keys** and create a key. Copy it somewhere safe. Usage is paid per use, so add a small amount of credit and set a monthly limit under **Billing**.
-2. **Import this repo into Vercel.** On [vercel.com/new](https://vercel.com/new), sign in with GitHub, pick `Omnigrow-Leadgeneration-App` and press **Import**. Keep **Framework Preset** as **Other**. Don't deploy yet.
+2. **Import this repo into Vercel.** On [vercel.com/new](https://vercel.com/new), sign in with GitHub, pick `omnigrow-sales-pipeline` and press **Import**. Keep **Framework Preset** as **Other**. Don't deploy yet.
 3. **Add the settings.** Under **Environment Variables** on the same screen, add:
    - `ANTHROPIC_API_KEY`: the key from step 1.
    - `APP_PASSWORD`: a password you'll use to open the app. Make it long.
@@ -42,7 +42,7 @@ You need three free accounts: GitHub (you have it), [Vercel](https://vercel.com)
 4. **Press Deploy.** Wait for it to finish.
 5. **Add the database.** In your Vercel project, open **Storage**, choose **Upstash for Redis** from the Marketplace, pick the free plan and connect it to this project. Vercel adds the database settings for you.
 6. **Redeploy.** Open **Deployments**, then the **...** menu on the latest one, then **Redeploy**. The app needs this to pick up the database.
-7. **Open your app.** Use the link Vercel shows, which looks like `omnigrow-leadgeneration-app.vercel.app`. Enter your password. On the empty board, press **Load the 10 starter leads** to add the Bengaluru skin clinics from the first test run.
+7. **Open your app.** Use the link Vercel shows, which looks like `omnigrow-sales-pipeline.vercel.app`. Enter your password. On the empty board, press **Load the 10 starter leads** to add the Bengaluru skin clinics from the first test run.
 
 After this, every push to the `main` branch on GitHub goes live by itself.
 
