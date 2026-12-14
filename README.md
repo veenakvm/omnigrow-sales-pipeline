@@ -11,7 +11,25 @@ The agents only write drafts. You copy each one and send it yourself, then press
 
 The app is password-protected, and the AI key stays on the server.
 
-## Put it online (about 15 minutes, one time)
+## Option A: run it straight from GitHub (GitHub Pages)
+
+The `docs/` folder is a version that runs on GitHub Pages with no server:
+
+- Open **https://veenakvm.github.io/Omnigrow-Leadgeneration-App/**.
+- Press **Settings**, paste your Claude API key ([platform.claude.com](https://platform.claude.com) → API keys) and pick a model.
+- On the empty board, press **Load the 10 starter leads**.
+
+Good to know:
+
+- Your API key and your leads are saved **only in your browser**. They are never put in GitHub. Use **Settings → Download backup** now and then, and **Restore backup** to move to another computer or browser.
+- Anyone can open the page, but it does nothing without a key, and they can't see your leads.
+- Every push to `main` updates the page within a minute or two.
+
+To turn Pages on or off: repo **Settings → Pages → Branch: `main`, folder `/docs`**.
+
+## Option B: put it online with a shared database (Vercel, about 15 minutes)
+
+Use this version if you want the same leads on every device, or a team using one board.
 
 You need three free accounts: GitHub (you have it), [Vercel](https://vercel.com) and the [Claude Console](https://platform.claude.com) for the API key.
 
