@@ -1,0 +1,12 @@
+{
+  "name": "omnigrow-sales-pipeline",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "OmniGrow sales pipeline with AI sales agents",
+  "engines": { "node": ">=20" },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.20.0",
+    "@upstash/redis": "^1.41.1"
+  }
+}

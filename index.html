@@ -1,0 +1,350 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OmniGrow sales pipeline</title>
+<meta name="description" content="A sales pipeline board for OmniGrow where leads move through stages from New to Won. Each lead opens a panel where AI agents research and score it, draft email, WhatsApp and LinkedIn outreach, write follow-ups and suggest replies. Looks like a Kanban CRM board on a deep green header, with a weekly report and an editable sales brief.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0f1714);--ink:light-dark(#14201c,#e8f0ec);--mute:light-dark(#5a6b65,#9fb2aa);--line:light-dark(#dfe7e3,#24332d);--card:light-dark(#ffffff,#16221d);--col:light-dark(#f3f7f5,#121c18);--green:#00463c;--lime:#e6f5c8;--coral:#ff6f59;--acc:light-dark(#00463c,#bfe89a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Inter Tight",Inter,sans-serif;line-height:1.05;margin:0}
+button,select,input,textarea{font:inherit;font-size:16px;color:inherit}
+button{cursor:pointer;border:0;border-radius:10px;padding:10px 16px;min-height:44px;font-weight:600}
+button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible,.card:focus-visible{outline:3px solid var(--coral);outline-offset:2px}
+.pri{background:var(--lime);color:var(--green)}
+.sec{background:transparent;color:inherit;border:1px solid currentColor}
+.ai{background:var(--green);color:#fff}
+:root[data-theme=dark] .ai{background:#2b6b5e}
+header{background:var(--green);color:#fff;padding:28px 20px 22px}
+.wrap{max-width:1240px;margin:0 auto}
+.top{display:flex;flex-wrap:wrap;gap:16px;align-items:flex-end;justify-content:space-between}
+header h1{font-size:clamp(32px,5vw,48px)}
+header p{margin:6px 0 0;color:var(--lime);max-width:60ch}
+.acts{display:flex;flex-wrap:wrap;gap:8px}
+.acts .sec{color:#fff}
+.figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:0;margin-top:22px;border-top:1px solid #ffffff40}
+.fig{padding:12px 10px 0 0}
+.fig b{display:block;font:700 32px/1 "Inter Tight",sans-serif}
+.fig span{font-size:13px;color:var(--lime)}
+.fig.hot b{color:var(--coral)}
+main{padding:20px}
+.due{border:2px solid var(--coral);border-radius:12px;padding:12px 16px;margin-bottom:18px}
+.due h2{font-size:20px;margin-bottom:6px}
+.due ul{margin:0;padding-left:20px}
+.due a{color:inherit;font-weight:600}
+.board{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(250px,1fr);gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:12px}
+.colm{background:var(--col);border-radius:12px;padding:10px;scroll-snap-align:start;min-height:200px}
+.colm h3{font-size:16px;display:flex;justify-content:space-between;padding:4px 4px 10px}
+.colm h3 span{color:var(--mute);font-weight:600}
+.card{display:block;width:100%;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-bottom:8px;font-weight:400}
+.card b{display:block;font-weight:600}
+.card small{display:block;color:var(--mute);font-size:13px}
+.sc{display:inline-block;margin-top:6px;font-size:13px;font-weight:600;padding:2px 8px;border-radius:99px;background:var(--lime);color:var(--green)}
+.sc.lo{background:var(--line);color:var(--mute)}
+.card .nx{font-size:13px;margin-top:4px}
+.empty{color:var(--mute);font-size:14px;padding:8px}
+.note{color:var(--mute);font-size:13px;margin:14px 0 0}
+dialog{border:0;border-radius:16px;padding:0;width:min(760px,100vw);max-height:92vh;background:var(--bg);color:var(--ink)}
+dialog::backdrop{background:#00000080}
+.dh{background:var(--green);color:#fff;padding:18px 20px;display:flex;justify-content:space-between;gap:12px;align-items:center;position:sticky;top:0;z-index:2}
+.dh h2{font-size:26px}
+.dh button{background:transparent;color:#fff;border:1px solid #fff8}
+.db{padding:18px 20px 24px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
+label{display:block;font-size:13px;font-weight:600;color:var(--mute)}
+label input,label select,label textarea{display:block;width:100%;margin-top:4px;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--card);font-weight:400}
+textarea{resize:vertical}
+.full{grid-column:1/-1}
+.agents{display:flex;flex-wrap:wrap;gap:8px;margin:18px 0 8px}
+.out{border:1px solid var(--line);border-radius:12px;padding:14px;margin-top:10px;white-space:pre-wrap}
+.out h4{margin:0 0 6px;font-size:14px;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.out h4 button{min-height:36px;padding:6px 12px;font-size:14px}
+.out + .out{margin-top:8px}
+.st{font-size:14px;color:var(--mute);min-height:20px}
+.err{color:var(--coral)}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px}
+.warn{background:light-dark(#fff2ef,#2a1814);border-left:4px solid var(--coral);padding:10px 12px;border-radius:6px;font-size:14px;margin-bottom:12px}
+.rep{white-space:pre-wrap}
+@media(max-width:600px){dialog{max-height:100vh;height:100vh;border-radius:0}}
+@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+  <div class="top">
+    <div><h1>OmniGrow sales pipeline</h1><p>Add leads, let the agents research and draft, then you send. Nothing leaves this page without you.</p></div>
+    <div class="acts">
+      <button class="pri" id="bAdd">+ Add lead</button>
+      <button class="sec" id="bPaste">Paste many</button>
+      <button class="sec" id="bRep">Weekly report</button>
+      <button class="sec" id="bBrief">Sales brief</button>
+      <button class="sec" id="bExp">Export CSV</button>
+      <button class="sec" id="bOut">Lock</button>
+    </div>
+  </div>
+  <div class="figs" id="figs"></div>
+</div></header>
+<main><div class="wrap">
+  <div id="warn"></div>
+  <div id="due"></div>
+  <div class="board" id="board"><p class="empty">Loading leads…</p></div>
+  <p class="note">The agents use Claude and only see what is saved on a lead and in the sales brief. They don't browse the web. To find new leads, research them in Claude and paste them in with Paste many.</p>
+</div></main>
+
+<dialog id="login"><div class="dh"><h2>OmniGrow sales pipeline</h2></div><form class="db" id="loginF"><label>App password<input type="password" id="pw" autocomplete="current-password" required></label><div class="row"><button class="pri" type="submit">Open pipeline</button></div><div class="st err" id="lst"></div></form></dialog>
+<dialog id="dlg"><div class="dh"><h2 id="dT">Lead</h2><button id="dX">Close</button></div><div class="db" id="dB"></div></dialog>
+
+<script>
+{
+const STAGES=["New","Researched","Contacted","Replied","Demo booked","Won","Lost"];
+const SEGS=["Skin clinic","Healthcare clinic","Real estate agent","Insurance agent","Loan agent","Other"];
+const CHANNELS=["","Email","WhatsApp","LinkedIn","Phone"];
+const FU=[3,7,14];
+
+const $=id=>document.getElementById(id);
+const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const today=()=>{const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")};
+const days=s=>{if(!s)return null;const[y,m,d]=s.split("-").map(Number);const a=new Date(y,m-1,d),b=new Date();b.setHours(0,0,0,0);return Math.round((b-a)/864e5)};
+const safeUrl=u=>/^https:\/\//.test(u||"")?u:"";
+
+let pw="";try{pw=localStorage.getItem("og_pw")||""}catch(e){}
+let leads=[],brief="",openId=null;
+
+/* ---------- API ---------- */
+async function api(path,opts={}){
+  const r=await fetch(path,{...opts,headers:{"Content-Type":"application/json","x-app-password":pw,...(opts.headers||{})}});
+  let j={};try{j=await r.json()}catch(e){}
+  if(r.status===401){lock(j.error||"Enter the password.");throw new Error(j.error||"Locked")}
+  if(!r.ok)throw new Error(j.error||("Error "+r.status));
+  return j;
+}
+async function load(){
+  try{
+    leads=await api("/api/leads");
+    if(!leads.length){$("board").innerHTML=`<p class="empty">No leads yet. <button class="pri" id="bSeed">Load the 10 starter leads</button> or press + Add lead.</p>`;figs();renderDue();return}
+    render();
+  }catch(e){if(e.message!=="Locked")$("board").innerHTML=`<p class="empty err">${esc(e.message)}</p>`}
+}
+function lock(msg){try{localStorage.removeItem("og_pw")}catch(e){}pw="";$("lst").textContent=msg||"";if(!$("login").open)$("login").showModal();$("pw").focus()}
+$("loginF").addEventListener("submit",async e=>{e.preventDefault();pw=$("pw").value;try{localStorage.setItem("og_pw",pw)}catch(e){}$("login").close();$("lst").textContent="";load()});
+$("login").addEventListener("cancel",e=>e.preventDefault());
+
+function figs(){
+  const c=s=>leads.filter(l=>l.stage===s).length;
+  const dueN=dueList().length;
+  const items=[["Leads",leads.length],["Researched",c("Researched")],["Contacted",c("Contacted")],["Replied",c("Replied")],["Demos",c("Demo booked")],["Won",c("Won")],["Follow-ups due",dueN,dueN>0]];
+  $("figs").innerHTML=items.map(([k,v,h])=>`<div class="fig${h?" hot":""}"><b>${v}</b><span>${esc(k)}</span></div>`).join("");
+}
+function dueList(){
+  return leads.filter(l=>l.stage==="Contacted").map(l=>{const n=Number(l.followups)||0,d=days(l.lastContact);return(n<3&&d!==null&&d>=FU[n])?{l,day:FU[n]}:null}).filter(Boolean);
+}
+function renderDue(){
+  const d=dueList();
+  $("due").innerHTML=d.length?`<div class="due"><h2>${d.length} follow-up${d.length>1?"s":""} due today</h2><ul>${d.map(x=>`<li><a href="#" data-open="${esc(x.l.id)}">${esc(x.l.company)}</a>: day ${x.day} follow-up</li>`).join("")}</ul></div>`:"";
+}
+function card(l){
+  const s=Number(l.score)||0;
+  return `<button class="card" data-open="${esc(l.id)}"><b>${esc(l.company)}</b><small>${esc([l.segment,l.city].filter(Boolean).join(" · "))}</small>${s?`<span class="sc${s<4?" lo":""}">Fit ${s}/5</span>`:""}${l.next?`<div class="nx">Next: ${esc(l.next)}</div>`:""}</button>`;
+}
+function render(){
+  figs();renderDue();
+  $("board").innerHTML=STAGES.map(s=>{
+    const ls=leads.filter(l=>(l.stage||"New")===s).sort((a,b)=>(Number(b.score)||0)-(Number(a.score)||0));
+    return `<section class="colm"><h3>${s}<span>${ls.length}</span></h3>${ls.map(card).join("")||'<p class="empty">None yet</p>'}</section>`;
+  }).join("");
+  if(openId)syncDrawer();
+}
+
+/* ---------- storage ---------- */
+async function saveLead(id,fields){
+  const l=leads.find(x=>x.id===id);if(l)Object.assign(l,fields);render();
+  try{await api("/api/leads",{method:"POST",body:JSON.stringify({id,...fields})})}catch(e){status("Couldn't save: "+e.message,true)}
+}
+async function createLead(data){
+  const saved=await api("/api/leads",{method:"POST",body:JSON.stringify({stage:"New",created:today(),followups:0,...data})});
+  leads.push(saved);render();return saved.id;
+}
+async function removeLead(id){
+  await api("/api/leads?id="+encodeURIComponent(id),{method:"DELETE"});
+  leads=leads.filter(l=>l.id!==id);render();
+}
+
+/* ---------- drawer ---------- */
+const F=[["company","Company","text"],["segment","Segment","seg"],["city","City / area","text"],["contact","Public contact","text"],["decisionMaker","Decision maker","text"],["source","Website or source link","text"],["score","Fit score (1-5)","score"],["bestModule","Best OmniGrow module","text"],["pain","Main pain","area"],["hook","Hook for first message","area"],["stage","Stage","stage"],["channel","Channel","chan"],["lastContact","Last contact","date"],["next","Next step","text"],["notes","Notes (paste anything you know about them)","area"]];
+function field([k,lab,t]){
+  let inp;
+  if(t==="seg")inp=`<select id="f_${k}">${SEGS.map(s=>`<option>${s}</option>`).join("")}</select>`;
+  else if(t==="stage")inp=`<select id="f_${k}">${STAGES.map(s=>`<option>${s}</option>`).join("")}</select>`;
+  else if(t==="chan")inp=`<select id="f_${k}">${CHANNELS.map(s=>`<option value="${s}">${s||"Not chosen"}</option>`).join("")}</select>`;
+  else if(t==="score")inp=`<select id="f_${k}"><option value="">Not scored</option>${[1,2,3,4,5].map(n=>`<option>${n}</option>`).join("")}</select>`;
+  else if(t==="date")inp=`<input type="date" id="f_${k}">`;
+  else if(t==="area")inp=`<textarea id="f_${k}" rows="2"></textarea>`;
+  else inp=`<input type="text" id="f_${k}">`;
+  return `<label class="${t==="area"?"full":""}">${lab}${inp}</label>`;
+}
+function openLead(id){
+  openId=id;const l=leads.find(x=>x.id===id);if(!l)return;
+  $("dT").textContent=l.company||"Lead";
+  $("dB").innerHTML=`<div class="grid">${F.map(field).join("")}</div>
+  <div class="row" id="srcRow"></div>
+  <h3 style="margin-top:22px;font-size:20px">Agents</h3>
+  <div class="agents">
+    <button class="ai" data-ag="research">Research &amp; score</button>
+    <button class="ai" data-ag="outreach">Write outreach</button>
+    <button class="ai" data-ag="follow">Write follow-up</button>
+    <button class="ai" data-ag="reply">Handle a reply</button>
+  </div>
+  <label id="replyBox" hidden>Paste their reply<textarea id="replyText" rows="3"></textarea></label>
+  <div class="st" id="st"></div>
+  <div id="drafts"></div>
+  <div class="row">
+    <button class="pri" id="bSent">I sent the message</button>
+    <button class="sec" id="bDel">Delete lead</button>
+  </div>`;
+  syncDrawer(true);
+  if(!$("dlg").open)$("dlg").showModal();
+}
+function syncDrawer(all){
+  const l=leads.find(x=>x.id===openId);if(!l)return;
+  for(const[k]of F){const el=$("f_"+k);if(el&&(all||document.activeElement!==el))el.value=l[k]??(k==="stage"?"New":"")}
+  const u=safeUrl(l.source);
+  $("srcRow").innerHTML=u?`<a href="${esc(u)}" target="_blank" rel="noopener">Open source page</a>`:"";
+  renderDrafts(l);
+}
+function renderDrafts(l){
+  const d=l.drafts||{};const parts=[];
+  if(d.emailSubject||d.emailBody)parts.push(["Email",`Subject: ${d.emailSubject||""}\n\n${d.emailBody||""}`]);
+  if(d.whatsapp)parts.push(["WhatsApp",d.whatsapp]);
+  if(d.linkedin)parts.push(["LinkedIn note",d.linkedin]);
+  if(d.followup)parts.push([`Follow-up (day ${d.followupDay||""})`,d.followup]);
+  if(d.reply)parts.push([`Reply (they said: ${d.replyType||""})`,d.reply]);
+  $("drafts").innerHTML=parts.map(([h,t],i)=>`<div class="out"><h4>${esc(h)}<button class="sec" data-copy="${i}">Copy</button></h4><div>${esc(t)}</div></div>`).join("");
+  $("drafts")._parts=parts;
+}
+function status(t,err){const s=$("st");if(s){s.textContent=t;s.className="st"+(err?" err":"")}}
+
+/* ---------- agents (run on the server, see api/agent.js) ---------- */
+let busy=false;
+async function runAgent(kind){
+  const l=leads.find(x=>x.id===openId);if(!l||busy)return;
+  const text=kind==="reply"?$("replyText").value.trim():"";
+  if(kind==="reply"&&!text){$("replyBox").hidden=false;$("replyText").focus();status("Paste their reply above, then press Handle a reply again.");return}
+  busy=true;status("Working…");
+  try{
+    const r=await api("/api/agent",{method:"POST",body:JSON.stringify({kind,lead:l,text})});
+    let f;
+    if(kind==="research")f={score:String(Math.max(1,Math.min(5,Number(r.score)||1))),pain:r.pain||"",bestModule:r.bestModule||"",hook:r.hook||"",decisionMaker:l.decisionMaker||r.decisionMaker||"",next:r.next||"",stage:l.stage==="New"?"Researched":l.stage};
+    else if(kind==="outreach")f={drafts:{...l.drafts,emailSubject:r.emailSubject||"",emailBody:r.emailBody||"",whatsapp:r.whatsapp||"",linkedin:r.linkedin||""}};
+    else if(kind==="follow")f={drafts:{...l.drafts,followup:r.followup||"",followupDay:r.day||""}};
+    else{const ty=r.type||"";f={drafts:{...l.drafts,reply:r.reply||"",replyType:ty},next:r.next||l.next||"",stage:/not interested/i.test(ty)?"Lost":"Replied"}}
+    await saveLead(l.id,f);
+    status("Done. Check it before you use it.");syncDrawer();
+  }catch(e){if(e.message!=="Locked")status(e.message,true)}
+  finally{busy=false}
+}
+
+/* ---------- dialogs: add, paste, brief, report ---------- */
+function sheet(title,html){openId=null;$("dT").textContent=title;$("dB").innerHTML=html;if(!$("dlg").open)$("dlg").showModal()}
+function addForm(){
+  sheet("Add a lead",`<form id="addF"><div class="grid">
+  <label>Company<input id="a_company" required></label>
+  <label>Segment<select id="a_segment">${SEGS.map(s=>`<option>${s}</option>`).join("")}</select></label>
+  <label>City / area<input id="a_city"></label>
+  <label>Public contact<input id="a_contact"></label>
+  <label class="full">Website or source link<input id="a_source"></label>
+  <label class="full">What you know about them<textarea id="a_notes" rows="3"></textarea></label>
+  </div><div class="row"><button class="pri" type="submit">Add to pipeline</button></div><div class="st" id="st"></div></form>`);
+  $("a_company").focus();
+  $("addF").addEventListener("submit",async e=>{e.preventDefault();
+    const d={};for(const k of["company","segment","city","contact","source","notes"])d[k]=$("a_"+k).value.trim();
+    if(!d.company)return;try{const id=await createLead(d);openLead(id)}catch(err){status(err.message,true)}});
+}
+function pasteForm(){
+  sheet("Paste many leads",`<p>One lead per line: <b>Company, City, Segment, Contact, Source link</b>. Only Company is needed.</p>
+  <label>Leads<textarea id="pT" rows="8" placeholder="Glow Skin Clinic, Pune, Skin clinic, 98xxxxxx, https://…"></textarea></label>
+  <div class="row"><button class="pri" id="pGo">Add all</button></div><div class="st" id="st"></div>`);
+  $("pGo").addEventListener("click",async()=>{
+    const lines=$("pT").value.split("\n").map(s=>s.trim()).filter(Boolean);let n=0;
+    try{for(const ln of lines){const[c,city,seg,contact,src]=ln.split(",").map(s=>(s||"").trim());if(!c)continue;
+      await createLead({company:c,city:city||"",segment:SEGS.find(s=>s.toLowerCase()===(seg||"").toLowerCase())||(seg?"Other":"Skin clinic"),contact:contact||"",source:src||""});n++}
+      status(`Added ${n} lead${n===1?"":"s"}.`);$("pT").value="";}catch(e){status(`Added ${n}, then stopped: ${e.message}`,true)}
+  });
+}
+async function briefForm(){
+  sheet("Sales brief",`<p>Every agent reads this. Keep it short, and add your pricing, demo link and sender name when ready.</p>
+  <label>Brief<textarea id="bT" rows="16">Loading…</textarea></label>
+  <div class="row"><button class="pri" id="bSave">Save brief</button></div><div class="st" id="st"></div>`);
+  try{brief=(await api("/api/brief")).text;$("bT").value=brief}catch(e){status(e.message,true)}
+  $("bSave").addEventListener("click",async()=>{try{await api("/api/brief",{method:"PUT",body:JSON.stringify({text:$("bT").value})});status("Saved.")}catch(e){status("Couldn't save: "+e.message,true)}});
+}
+function reportText(){
+  const c=s=>leads.filter(l=>l.stage===s).length;
+  const contacted=leads.filter(l=>["Contacted","Replied","Demo booked","Won","Lost"].includes(l.stage)).length;
+  const replied=leads.filter(l=>["Replied","Demo booked","Won"].includes(l.stage)).length;
+  const demos=c("Demo booked")+c("Won");
+  const stuck=leads.filter(l=>!["Won","Lost"].includes(l.stage)&&days(l.lastContact||l.created)>14);
+  const bySeg={};leads.forEach(l=>{const k=l.segment||"Other";bySeg[k]=bySeg[k]||{n:0,r:0};bySeg[k].n++;if(["Replied","Demo booked","Won"].includes(l.stage))bySeg[k].r++});
+  return `Pipeline on ${today()}\n\n`+STAGES.map(s=>`${s}: ${c(s)}`).join("\n")+
+  `\n\nReply rate: ${contacted?Math.round(replied/contacted*100):0}% (${replied} of ${contacted} contacted)\nDemo rate: ${contacted?Math.round(demos/contacted*100):0}%\n\nBy segment:\n`+Object.entries(bySeg).map(([k,v])=>`${k}: ${v.n} leads, ${v.r} replied`).join("\n")+
+  `\n\nFollow-ups due: ${dueList().length}\nStuck over 14 days: ${stuck.map(l=>l.company).join(", ")||"none"}`;
+}
+function reportForm(){
+  sheet("Weekly report",`<div class="out rep" id="rT"></div>
+  <div class="row"><button class="ai" id="rAI">Ask the agent for 3 actions</button><button class="sec" id="rCopy">Copy report</button></div><div class="st" id="st"></div><div class="out rep" id="rA" hidden></div>`);
+  const t=reportText();$("rT").textContent=t;
+  $("rCopy").addEventListener("click",()=>navigator.clipboard.writeText(t+($("rA").hidden?"":"\n\n"+$("rA").textContent)).then(()=>status("Copied.")).catch(()=>status("Copy didn't work here. Select the text instead.",true)));
+  $("rAI").addEventListener("click",async()=>{
+    status("Working…");
+    try{const r=await api("/api/agent",{method:"POST",body:JSON.stringify({kind:"report",text:t})});$("rA").hidden=false;$("rA").textContent=r.actions||"";status("")}catch(e){status(e.message,true)}
+  });
+}
+function csv(){
+  const cols=["company","segment","city","contact","decisionMaker","source","score","bestModule","pain","hook","stage","channel","lastContact","followups","next","notes"];
+  const q=v=>`"${String(v??"").replace(/"/g,'""')}"`;
+  return cols.join(",")+"\n"+leads.map(l=>cols.map(c=>q(l[c])).join(",")).join("\n");
+}
+function exportCsv(){
+  const a=document.createElement("a");
+  a.href=URL.createObjectURL(new Blob([csv()],{type:"text/csv"}));
+  a.download="omnigrow-leads-"+today()+".csv";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+}
+
+/* ---------- events ---------- */
+document.addEventListener("click",async e=>{
+  if(e.target.id==="bSeed"){e.target.disabled=true;try{await api("/api/seed",{method:"POST"});load()}catch(err){$("board").innerHTML=`<p class="empty err">${esc(err.message)}</p>`}return}
+  const o=e.target.closest("[data-open]");if(o){e.preventDefault();openLead(o.dataset.open);return}
+  const ag=e.target.closest("[data-ag]");if(ag){if(ag.dataset.ag==="reply")$("replyBox").hidden=false;runAgent(ag.dataset.ag);return}
+  const cp=e.target.closest("[data-copy]");if(cp){const p=$("drafts")._parts[+cp.dataset.copy];navigator.clipboard.writeText(p[1]).then(()=>status("Copied. Paste it into "+p[0]+".")).catch(()=>status("Copy didn't work here. Select the text instead.",true));return}
+  if(e.target.id==="bSent"){const l=leads.find(x=>x.id===openId);if(!l)return;
+    const first=["New","Researched"].includes(l.stage||"New");
+    saveLead(l.id,first?{stage:"Contacted",lastContact:today(),followups:0,next:"Day 3 follow-up"}:{lastContact:today(),followups:(Number(l.followups)||0)+(l.stage==="Contacted"?1:0)});
+    status(first?"Marked as contacted today. A follow-up will be due in 3 days.":"Logged today's contact.");syncDrawer();return}
+  if(e.target.id==="bDel"){const b=e.target;if(b.dataset.c){try{await removeLead(openId);$("dlg").close()}catch(err){status(err.message,true)}return}b.dataset.c="1";b.textContent="Press again to delete";return}
+});
+document.addEventListener("change",e=>{
+  if(!openId||!e.target.id.startsWith("f_"))return;
+  const k=e.target.id.slice(2);saveLead(openId,{[k]:e.target.value});
+  if(k==="company")$("dT").textContent=e.target.value;
+});
+$("dX").addEventListener("click",()=>$("dlg").close());
+$("dlg").addEventListener("close",()=>{openId=null});
+$("bAdd").addEventListener("click",addForm);
+$("bPaste").addEventListener("click",pasteForm);
+$("bBrief").addEventListener("click",briefForm);
+$("bRep").addEventListener("click",reportForm);
+$("bExp").addEventListener("click",exportCsv);
+$("bOut").addEventListener("click",()=>{leads=[];render();lock("")});
+window.addEventListener("focus",()=>{if(pw&&!$("dlg").open)load()});
+
+/* ---------- start ---------- */
+if(pw)load();else{render();lock("")}
+}
+</script>
+
+</body>
+</html>
