@@ -77,18 +77,44 @@ function lastJson(blocks) {
   throw new Error("The agent did not return a usable answer. Try again.");
 }
 
+// ---- Google Gemini (free tier from Google AI Studio) ----
+const GEMINI_URL = (m) => `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(m)}:generateContent`;
+async function gemini({ system, prompt, web }) {
+  const key = read("og_gkey", "");
+  if (!key) { const e = new Error("Add your Gemini API key in Settings."); e.status = 401; throw e; }
+  const model = read("og_gmodel", "") || "gemini-3.8-flash";
+  const body = { systemInstruction: { parts: [{ text: system }] }, contents: [{ role: "user", parts: [{ text: prompt }] }] };
+  if (web) body.tools = [{ google_search: {} }];
+  let r;
+  try { r = await fetch(GEMINI_URL(model), { method: "POST", headers: { "Content-Type": "application/json", "x-goog-api-key": key }, body: JSON.stringify(body) }); }
+  catch (e) { throw new Error("Couldn't reach the Gemini API."); }
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) {
+    const m = (j.error && j.error.message) || ("Error " + r.status);
+    if (r.status === 400 && /api key/i.test(m) || r.status === 401 || r.status === 403 && /key/i.test(m)) { const e = new Error("Your Gemini API key was rejected. Check it in Settings."); e.status = 401; throw e; }
+    if (r.status === 429) throw new Error(web ? "Gemini's free limit for Google Search was reached, or search isn't free on this model. Try again tomorrow, or switch this agent to Claude in Settings." : "Gemini's free limit was reached. Wait a minute (or until tomorrow) and try again.");
+    if (web && /search|grounding|tool/i.test(m)) throw new Error("Google Search isn't available on this Gemini model's free tier, so this agent can't search the web. Use Claude for Scout and the AI search checker.");
+    throw new Error(`Gemini API error (${r.status}): ${m}`);
+  }
+  const c = (j.candidates || [])[0];
+  if (!c || c.finishReason === "SAFETY" || c.finishReason === "PROHIBITED_CONTENT") throw new Error("Gemini declined this request. Try rewording it.");
+  return lastJson(((c.content && c.content.parts) || []).map((p) => ({ type: "text", text: p.text || "" })));
+}
+
 async function agent(payload) {
   const { kind, lead = {}, text = "" } = payload;
-  const key = read(K.key, "");
-  if (!key) { const e = new Error("Add your Claude API key in Settings."); e.status = 401; throw e; }
   const prompt = GTM_PROMPTS[kind] ? GTM_PROMPTS[kind](payload) : buildPrompt(kind, lead, text);
   if (!prompt) throw new Error("Unknown agent.");
+  const system = `You are part of OmniGrow's sales team. Use ONLY the facts in the sales brief, the lead and pages you find with web search. Never invent facts about a business, results, prices or customer names. If facts are thin, say so. End your reply with one JSON object.\n\nSALES BRIEF:\n${read(K.brief, DEFAULT_BRIEF)}`;
+  if (read("og_provider", read(K.key, "") ? "claude" : "gemini") === "gemini") return gemini({ system, prompt, web: !!WEB[kind] });
+  const key = read(K.key, "");
+  if (!key) { const e = new Error("Add your Claude API key in Settings."); e.status = 401; throw e; }
   const model = read(K.model, "") || "claude-opus-5-5";
   const client = new Anthropic({ apiKey: key, dangerouslyAllowBrowser: true });
   const messages = [{ role: "user", content: prompt }];
   const params = {
     model, max_tokens: 8000, output_config: { effort: "low" },
-    system: `You are part of OmniGrow's sales team. Use ONLY the facts in the sales brief, the lead and pages you find with web search. Never invent facts about a business, results, prices or customer names. If facts are thin, say so. End your reply with one JSON object.\n\nSALES BRIEF:\n${read(K.brief, DEFAULT_BRIEF)}`,
+    system,
     messages,
   };
   if (WEB[kind]) params.tools = [{ type: "web_search_20260318", name: "web_search", max_uses: WEB[kind], user_location: { type: "approximate", country: "IN" } }];
@@ -145,8 +171,8 @@ async function call(path, opts = {}) {
 
 window.OG = {
   call,
-  settings: () => ({ key: read(K.key, ""), model: read(K.model, "") || "claude-opus-5-5" }),
-  saveSettings: (key, model) => { write(K.key, key); write(K.model, model); },
+  settings: () => { const provider = read("og_provider", read(K.key, "") ? "claude" : "gemini"); const o = { provider, key: read(K.key, ""), model: read(K.model, "") || "claude-opus-5-5", gkey: read("og_gkey", ""), gmodel: read("og_gmodel", "") || "gemini-3.8-flash" }; o.ready = provider === "gemini" ? !!o.gkey : !!o.key; return o; },
+  saveSettings: (o) => { write("og_provider", o.provider); write(K.key, o.key); write(K.model, o.model); write("og_gkey", o.gkey); write("og_gmodel", o.gmodel); },
   backup: () => JSON.stringify({ leads: read(K.leads, {}), brief: read(K.brief, null), queue: read("og_queue", []), feed: read("og_feed", []) }, null, 1),
   restore: (txt) => { const d = JSON.parse(txt); if (!d.leads || typeof d.leads !== "object") throw new Error("That file isn't a pipeline backup."); write(K.leads, d.leads); if (d.brief) write(K.brief, d.brief); if (Array.isArray(d.queue)) write("og_queue", d.queue); if (Array.isArray(d.feed)) write("og_feed", d.feed); },
 };

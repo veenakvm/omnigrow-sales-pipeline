@@ -35,7 +35,9 @@ Web search must be allowed for your organization in the Claude Console (Settings
 The `docs/` folder is a version that runs on GitHub Pages with no server:
 
 - Open **https://veenakvm.github.io/omnigrow-sales-pipeline/**.
-- Press **Settings**, paste your Claude API key ([platform.claude.com](https://platform.claude.com) → API keys) and pick a model.
+- Press **Settings** and pick an AI provider:
+  - **Google Gemini (free):** get a key at [aistudio.google.com/apikey](https://aistudio.google.com/apikey) with just a Google account. Free daily limits apply, and Google may use free-tier prompts (including lead details) to improve its products. Most free Gemini models don't include Google Search, so Scout and the AI search checker may not work; the other six agents do.
+  - **Claude (paid):** key from [platform.claude.com](https://platform.claude.com) → API keys. Best quality, and Scout and the AI search checker can search the web.
 - On the empty board, press **Load the 10 starter leads**.
 
 Good to know:

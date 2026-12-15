@@ -135,9 +135,14 @@ button.sm{min-height:36px;padding:6px 12px;font-size:14px}
 </div></main>
 
 <dialog id="login"><div class="dh"><h2>Settings</h2><button type="button" id="sX">Close</button></div><form class="db" id="loginF">
-<p>The AI agents need your Claude API key. Get one at <a href="https://platform.claude.com" target="_blank" rel="noopener">platform.claude.com</a> under API keys. It's saved only in this browser and sent only to Anthropic.</p>
+<label>AI provider<select id="prov"><option value="gemini">Google Gemini (free tier)</option><option value="claude">Claude (paid, best quality, web search)</option></select></label>
+<div id="pGem"><p>Get a free key at <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a> (just a Google account, no card). On the free tier, Google may use your prompts, including lead details, to improve its products. Scout and the AI search checker need Google Search, which most free Gemini models don't include, so they may not work.</p>
+<label>Gemini API key<input type="password" id="gk" autocomplete="off" placeholder="AIza..."></label>
+<label style="margin-top:12px">Gemini model<select id="gm"><option value="gemini-3.8-flash">Gemini 3.8 Flash (better)</option><option value="gemini-3.5-flash-lite">Gemini 3.5 Flash-Lite (more free requests)</option></select></label></div>
+<div id="pCla"><p>Get a key at <a href="https://platform.claude.com" target="_blank" rel="noopener">platform.claude.com</a> under API keys. Paid per use.</p>
 <label>Claude API key<input type="password" id="pw" autocomplete="off" placeholder="sk-ant-..."></label>
-<label style="margin-top:12px">Model<select id="mdl"><option value="claude-opus-5-5">Claude Opus 5.5 (best quality)</option><option value="claude-sonnet-5-5">Claude Sonnet 5.5 (balanced)</option><option value="claude-haiku-5-5">Claude Haiku 5.5 (lowest cost)</option></select></label>
+<label style="margin-top:12px">Claude model<select id="mdl"><option value="claude-opus-5-5">Claude Opus 5.5 (best quality)</option><option value="claude-sonnet-5-5">Claude Sonnet 5.5 (balanced)</option><option value="claude-haiku-5-5">Claude Haiku 5.5 (lowest cost)</option></select></label></div>
+<p class="note">Keys are saved only in this browser and sent only to the provider you pick.</p>
 <div class="row"><button class="pri" type="submit">Save</button></div><div class="st err" id="lst"></div>
 <h3 style="margin-top:22px;font-size:18px">Backup</h3>
 <p class="note" style="margin-top:4px">Your leads are saved in this browser only. Download a backup now and then, and restore it to move to another computer.</p>
@@ -175,8 +180,10 @@ async function load(){
     render();
   }catch(e){if(e.message!=="Locked")$("board").innerHTML=`<p class="empty err">${esc(e.message)}</p>`}
 }
-function lock(msg){window.OGready.then(og=>{const s=og.settings();$("pw").value=s.key;$("mdl").value=s.model});$("lst").textContent=msg||"";if(!$("login").open)$("login").showModal();$("pw").focus()}
-$("loginF").addEventListener("submit",async e=>{e.preventDefault();const og=await window.OGready;try{og.saveSettings($("pw").value.trim(),$("mdl").value);$("login").close();$("lst").textContent="";load()}catch(err){$("lst").textContent=err.message}});
+function showProv(){const g=$("prov").value==="gemini";$("pGem").hidden=!g;$("pCla").hidden=g}
+$("prov").addEventListener("change",showProv);
+function lock(msg){window.OGready.then(og=>{const s=og.settings();$("prov").value=s.provider;$("pw").value=s.key;$("mdl").value=s.model;$("gk").value=s.gkey;$("gm").value=s.gmodel;showProv()});$("lst").textContent=msg||"";if(!$("login").open)$("login").showModal()}
+$("loginF").addEventListener("submit",async e=>{e.preventDefault();const og=await window.OGready;try{og.saveSettings({provider:$("prov").value,key:$("pw").value.trim(),model:$("mdl").value,gkey:$("gk").value.trim(),gmodel:$("gm").value});$("login").close();$("lst").textContent="";load()}catch(err){$("lst").textContent=err.message}});
 $("sX").addEventListener("click",()=>$("login").close());
 $("bBk").addEventListener("click",async()=>{const og=await window.OGready;const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([og.backup()],{type:"application/json"}));a.download="omnigrow-pipeline-backup-"+today()+".json";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)});
 $("bRs").addEventListener("change",async e=>{const f=e.target.files[0];if(!f)return;const og=await window.OGready;try{og.restore(await f.text());$("lst").textContent="Backup restored.";load()}catch(err){$("lst").textContent=err.message}e.target.value=""});
@@ -520,7 +527,7 @@ document.addEventListener("click",async e=>{
 renderAgents();renderFeed();renderQueue();
 
 /* ---------- start ---------- */
-load();window.OGready.then(og=>{if(!og.settings().key)lock("")})
+load();window.OGready.then(og=>{if(!og.settings().ready)lock("")})
 }
 </script>
 
