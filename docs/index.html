@@ -119,6 +119,7 @@ button.sm{min-height:36px;padding:6px 12px;font-size:14px}
     <div class="gctl">
       <label>Segment<select id="gSeg"></select></label>
       <label>City<input id="gCity" value="Bengaluru"></label>
+      <label>Find leads with<select id="gSrc"><option value="osm">OpenStreetMap (free)</option><option value="web">Web search (Claude only)</option></select></label>
       <label>Leads per run<select id="gCount"><option>3</option><option selected>5</option><option>10</option></select></label>
       <button class="pri" id="gRun">Run all</button>
     </div>
@@ -395,7 +396,7 @@ $("bExp").addEventListener("click",exportCsv);
 $("bOut").addEventListener("click",()=>lock(""));
 
 /* ---------- GTM engine: 8 agents, approval queue, activity feed ---------- */
-const AG=[["scout","Scout","Finds leads and buying signals on the web"],["research","Researcher","Account brief and fit score"],["writer","Writer","First message in your voice"],["edit","Editor","Cuts the AI tells"],["score","Scorer","Grades every draft out of 100"],["content","Content agent","LinkedIn post drafts"],["aisearch","AI search checker","Is OmniGrow recommended?"],["follow","Follow-up agent","Drafts the follow-ups that are due"]];
+const AG=[["scout","Scout","Finds leads on OpenStreetMap (free) or the web"],["research","Researcher","Account brief and fit score"],["writer","Writer","First message in your voice"],["edit","Editor","Cuts the AI tells"],["score","Scorer","Grades every draft out of 100"],["content","Content agent","LinkedIn post drafts"],["aisearch","AI search checker","Is OmniGrow recommended?"],["follow","Follow-up agent","Drafts the follow-ups that are due"]];
 const agState={};
 const lsGet=(k,d)=>{try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}};
 const lsSet=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
@@ -423,7 +424,7 @@ function renderQueue(){
     <div class="qt" id="qt_${esc(q.id)}">${esc(q.text)}</div>
     <div class="row">${q.status==="needs"?`<button class="pri sm" data-qa="approve">Approve</button><button class="sec sm" data-qa="edit">Edit</button><button class="sec sm" data-qa="reject">Reject</button>`:`<button class="pri sm" data-qa="copy">Copy</button>${q.leadId&&q.type!=="report"?`<button class="sec sm" data-qa="sent">I sent it</button>`:""}<button class="sec sm" data-qa="done">Remove</button>`}</div></article>`).join(""):`<p class="empty">${qTab==="needs"?"No drafts waiting. Run the agents to fill this up.":"Approved drafts appear here, ready to copy and send."}</p>`;
 }
-const opts=()=>({segment:$("gSeg").value,city:$("gCity").value.trim()||"Bengaluru",count:Number($("gCount").value)||5});
+const opts=()=>({segment:$("gSeg").value,city:$("gCity").value.trim()||"Bengaluru",count:Number($("gCount").value)||5,source:$("gSrc").value});
 const ag=(kind,payload)=>api("/api/agent",{method:"POST",body:JSON.stringify({kind,...payload})});
 
 /* Each step returns quietly on errors after logging them, so Run all keeps going. */
@@ -438,13 +439,13 @@ async function polish(lead,drafts){
 }
 async function runScout(){
   await step("scout",async()=>{
-    const o=opts();log("scout",`Searching for ${o.count} ${o.segment.toLowerCase()} leads in ${o.city}…`);
+    const o=opts();log("scout",`Looking for ${o.count} ${o.segment.toLowerCase()} leads in ${o.city} on ${o.source==="osm"?"OpenStreetMap":"the web"}…`);
     const r=await ag("scout",{...o,exclude:leads.map(l=>l.company)});
     const have=new Set(leads.map(l=>l.company.toLowerCase().trim()));let n=0;
     for(const x of (r.leads||[])){if(!x.company||have.has(x.company.toLowerCase().trim()))continue;
       await createLead({company:x.company,city:x.city||o.city,segment:SEGS.includes(x.segment)?x.segment:o.segment,contact:x.contact||"",source:/^https:\/\//.test(x.source||"")?x.source:"",notes:x.signal?"Signal: "+x.signal:""});
       have.add(x.company.toLowerCase().trim());n++;log("scout",`${x.company}: ${x.signal||"found"}`)}
-    log("scout",`Added ${n} new lead${n===1?"":"s"}.`);
+    log("scout",`Added ${n} new lead${n===1?"":"s"}${r.found!=null?` (${r.found} found on the map)`:""}.`+(n===0&&o.source==="osm"?" OpenStreetMap has few listings here. Try another segment or a bigger city, or use Paste many.":""));
   });
 }
 async function runResearch(limit=5){

@@ -101,12 +101,53 @@ async function gemini({ system, prompt, web }) {
   return lastJson(((c.content && c.content.parts) || []).map((p) => ({ type: "text", text: p.text || "" })));
 }
 
+// ---- Free lead source: OpenStreetMap (Nominatim to find the city, Overpass to list businesses). No key, no cost. ----
+const OSM_Q = {
+  "Skin clinic": `nwr["healthcare:speciality"~"dermatology",i](area.a);nwr["amenity"~"^(clinic|doctors)$"]["name"~"skin|derma|cosmet|aesthetic|hair|laser|glow",i](area.a);nwr["healthcare"~"^(clinic|doctor)$"]["name"~"skin|derma|cosmet|aesthetic|hair|laser",i](area.a);`,
+  "Healthcare clinic": `nwr["amenity"~"^(clinic|doctors|dentist)$"](area.a);nwr["healthcare"~"^(clinic|doctor|dentist|physiotherapist)$"](area.a);`,
+  "Real estate agent": `nwr["office"="estate_agent"](area.a);nwr["shop"="estate_agent"](area.a);nwr["name"~"real ?estate|realty|properties|realtors|builders",i]["office"](area.a);`,
+  "Insurance agent": `nwr["office"="insurance"](area.a);nwr["name"~"insurance|LIC ",i]["office"](area.a);`,
+  "Loan agent": `nwr["office"~"^(financial|financial_advisor|finance)$"](area.a);nwr["name"~"loan|finance|fincorp|credit",i]["office"](area.a);`,
+};
+async function osmScout({ segment = "Skin clinic", city = "Bengaluru", count = 5, exclude = [] }) {
+  const g = await fetch(`https://nominatim.openstreetmap.org/search?format=jsonv2&limit=5&countrycodes=in&q=${encodeURIComponent(city)}`).then((r) => r.json()).catch(() => null);
+  const place = (g || []).find((x) => x.osm_type === "relation") || (g || [])[0];
+  if (!place) throw new Error(`Couldn't find "${city}" on the map. Try the city's full name.`);
+  const rel = place.osm_type === "relation";
+  let sel = OSM_Q[segment] || OSM_Q["Healthcare clinic"];
+  if (!rel) sel = sel.split("(area.a)").join(`(around:10000,${Number(place.lat)},${Number(place.lon)})`);
+  const q = `[out:json][timeout:40];${rel ? `area(id:${3600000000 + Number(place.osm_id)})->.a;` : ""}(${sel});out center tags 400;`;
+  let r;
+  try { r = await fetch("https://overpass-api.de/api/interpreter", { method: "POST", body: "data=" + encodeURIComponent(q), headers: { "Content-Type": "application/x-www-form-urlencoded" } }); }
+  catch (e) { throw new Error("Couldn't reach OpenStreetMap. Try again in a minute."); }
+  if (r.status === 429 || r.status === 504) throw new Error("OpenStreetMap is busy right now. Try again in a minute.");
+  if (!r.ok) throw new Error("OpenStreetMap error " + r.status);
+  const els = ((await r.json()).elements || []).filter((e) => e.tags && e.tags.name);
+  const skip = new Set(exclude.map((n) => n.toLowerCase().trim()));
+  const seen = new Set(); const rows = [];
+  for (const e of els) {
+    const t = e.tags, name = t.name.trim(), k = name.toLowerCase();
+    if (skip.has(k) || seen.has(k)) continue; seen.add(k);
+    const phone = t.phone || t["contact:phone"] || t["contact:mobile"] || "";
+    const site = t.website || t["contact:website"] || "";
+    const email = t.email || t["contact:email"] || "";
+    const area = [t["addr:street"], t["addr:suburb"] || t["addr:neighbourhood"], t["addr:city"] || city].filter(Boolean).join(", ");
+    const signals = [!site && "no website listed", phone && !site && "phone-only contact", !t.opening_hours && "no online hours listed"].filter(Boolean);
+    rows.push({ company: name, city: area || city, segment, contact: [phone, email].filter(Boolean).join(" · ") || "none found", signal: signals.join(", ") || "listed on OpenStreetMap", source: site && /^https?:\/\//.test(site) ? site.replace(/^http:/, "https:") : `https://www.openstreetmap.org/${e.type}/${e.id}`, weak: signals.length });
+  }
+  // Weak digital presence first (they need OmniGrow most), then any with a phone number.
+  rows.sort((a, b) => b.weak - a.weak || (b.contact !== "none found") - (a.contact !== "none found"));
+  const n = Math.min(Number(count) || 5, 10);
+  return { leads: rows.slice(0, n).map(({ weak, ...x }) => x), found: rows.length, source: "OpenStreetMap" };
+}
+
 async function agent(payload) {
   const { kind, lead = {}, text = "" } = payload;
+  if (kind === "scout" && (payload.source || "osm") === "osm") return osmScout(payload);
   const prompt = GTM_PROMPTS[kind] ? GTM_PROMPTS[kind](payload) : buildPrompt(kind, lead, text);
   if (!prompt) throw new Error("Unknown agent.");
   const system = `You are part of OmniGrow's sales team. Use ONLY the facts in the sales brief, the lead and pages you find with web search. Never invent facts about a business, results, prices or customer names. If facts are thin, say so. End your reply with one JSON object.\n\nSALES BRIEF:\n${read(K.brief, DEFAULT_BRIEF)}`;
-  if (read("og_provider", read(K.key, "") ? "claude" : "gemini") === "gemini") return gemini({ system, prompt, web: !!WEB[kind] });
+  if (read("og_provider", read(K.key, "") ? "claude" : "gemini") === "gemini") return gemini({ system, prompt, web: kind === "aisearch" || kind === "scout" }); // free Gemini rarely has search; the Researcher works from saved facts
   const key = read(K.key, "");
   if (!key) { const e = new Error("Add your Claude API key in Settings."); e.status = 401; throw e; }
   const model = read(K.model, "") || "claude-opus-5-5";

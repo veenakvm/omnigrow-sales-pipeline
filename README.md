@@ -17,7 +17,7 @@ The live page has a **GTM engine** panel with 8 agents:
 
 | Agent | What it does | Uses web search |
 | --- | --- | --- |
-| Scout | Finds new businesses for the chosen segment and city, with a buying signal and source link | Yes |
+| Scout | Finds new businesses for the chosen segment and city. Free by default from OpenStreetMap (no key), or by web search on Claude | No (OpenStreetMap) / Yes (web) |
 | Researcher | Scores fit 1-5, names the main pain, best module and hook | Yes, up to 3 searches |
 | Writer | Drafts email, WhatsApp and LinkedIn messages for leads scored 4-5 | No |
 | Editor | Cuts AI-sounding phrases and extra words | No |
@@ -36,7 +36,8 @@ The `docs/` folder is a version that runs on GitHub Pages with no server:
 
 - Open **https://veenakvm.github.io/omnigrow-sales-pipeline/**.
 - Press **Settings** and pick an AI provider:
-  - **Google Gemini (free):** get a key at [aistudio.google.com/apikey](https://aistudio.google.com/apikey) with just a Google account. Free daily limits apply, and Google may use free-tier prompts (including lead details) to improve its products. Most free Gemini models don't include Google Search, so Scout and the AI search checker may not work; the other six agents do.
+  - **Google Gemini (free):** get a key at [aistudio.google.com/apikey](https://aistudio.google.com/apikey) with just a Google account. Free daily limits apply, and Google may use free-tier prompts (including lead details) to improve its products. Most free Gemini models don't include Google Search, so keep Scout on **OpenStreetMap (free)**. The AI search checker still needs search, so it may not work on free Gemini; the other seven agents do.
+  - **About OpenStreetMap leads:** free and needs no key, but coverage of small Indian businesses is patchy (fewer insurance and loan agents), phone and email are often missing, and "signals" are simple checks like "no website listed" rather than real buying signals.
   - **Claude (paid):** key from [platform.claude.com](https://platform.claude.com) → API keys. Best quality, and Scout and the AI search checker can search the web.
 - On the empty board, press **Load the 10 starter leads**.
 
