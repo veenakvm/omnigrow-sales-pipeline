@@ -50,24 +50,61 @@ const write = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } ca
 const FIELDS = ["company","segment","city","contact","decisionMaker","source","score","bestModule","pain","hook","stage","channel","lastContact","followups","next","notes","created","drafts"];
 const clean = (o) => Object.fromEntries(Object.entries(o || {}).filter(([k]) => FIELDS.includes(k)));
 
-async function agent({ kind, lead = {}, text = "" }) {
+const GTM_PROMPTS = {
+  scout: ({ segment = "Skin clinic", city = "Bengaluru", count = 5, exclude = [] }) =>
+    `Act as the Scout. Use web search to find ${Math.min(Number(count) || 5, 10)} real ${segment} businesses in ${city}, India that fit the sales brief.
+Prefer businesses showing buying signals: a new branch or launch, hiring front-desk, sales or accounts staff, many recent reviews that mention booking, waiting or follow-up problems, running ads, or no website or online booking.
+Only include businesses you actually found on a web page, with that page's URL. Do not guess phone numbers or emails; write "none found" if there is no public contact.
+Skip these, already in the pipeline: ${exclude.slice(0, 200).join("; ") || "none"}.
+Finish with JSON only: {"leads":[{"company":"","city":"area, city","segment":"${segment}","contact":"","signal":"one line: the buying signal you saw","source":"https://..."}]}`,
+  research: ({ lead }) => leadFacts(lead) + `\nAct as the Researcher. You may use web search up to 3 times to check their website, listings and reviews. Score fit 1-5 (5 = clear pain OmniGrow solves and right size). Pick the ONE best OmniGrow module. Finish with JSON only: {"score":n,"pain":"one sentence","bestModule":"short","hook":"one line for the first message","decisionMaker":"role or name if public, else 'Owner'","next":"one short next step","signal":"one line, or empty"}`,
+  edit: ({ drafts }) => `Act as the Editor. Edit each draft below. Remove AI-sounding phrases (for example "I hope this finds you well", "leverage", "streamline", "seamless", "game-changer", "in today's fast-paced world"), hype and extra words. Keep every fact, the greeting, the single question and the sign-off. Limits: emailSubject 7 words, emailBody 90 words, whatsapp 50 words, linkedin 280 characters, followup 60 words, post 180 words.\n\nDRAFTS (JSON):\n${JSON.stringify(drafts).slice(0, 6000)}\n\nReturn JSON only, with the same keys holding the edited text, plus "changes": one line on what you cut.`,
+  score: ({ drafts, lead }) => (lead ? leadFacts(lead) : "") + `\nAct as the Scorer. Grade each draft below out of 100: personal detail about this business or reader (25), a clear pain OmniGrow solves (25), one soft question or call to action (20), within length (15), plain friendly tone (15).\n\nDRAFTS (JSON):\n${JSON.stringify(drafts).slice(0, 6000)}\n\nReturn JSON only: the same keys, each holding a number, plus "reason": one line on the weakest point.`,
+  content: ({ topic, segment }) => `Act as the Content agent. Write one LinkedIn post for OmniGrow's founder aimed at ${segment || "small business"} owners in India. 120-180 words, one practical tip they can use this week, a short story or example only if it is clearly hypothetical, a soft mention of OmniGrow at the end, at most 3 hashtags. No invented statistics, customers or results. Topic: ${topic || "pick one pain from the brief"}.\nReturn JSON only: {"title":"short title","post":""}`,
+  aisearch: ({ question }) => `Act as the AI search checker. A buyer asks an AI assistant: "${String(question).slice(0, 300)}". Use web search to see which products are recommended for this today, as an AI assistant would answer. Then check whether OmniGrow (omnigrowcom.in) appears.\nFinish with JSON only: {"answer":["Product: one-line reason"],"omnigrowMentioned":true|false,"competitors":["names"],"suggestion":"one line on what OmniGrow should publish or fix to get recommended"}`,
+};
+const LBL = { company: "Company", segment: "Segment", city: "City / area", contact: "Public contact", decisionMaker: "Decision maker", source: "Source", score: "Fit score", bestModule: "Best module", pain: "Main pain", hook: "Hook", channel: "Channel", next: "Next step", notes: "Notes" };
+function leadFacts(lead = {}) { return "LEAD:\n" + Object.entries(LBL).map(([k, l]) => (lead[k] ? `${l}: ${String(lead[k]).slice(0, 1500)}` : "")).filter(Boolean).join("\n") + "\n"; }
+const WEB = { scout: 8, research: 3, aisearch: 5 };
+
+function lastJson(blocks) {
+  // With web search the answer arrives in several text blocks; the JSON is at the end.
+  const text = blocks.filter((b) => b.type === "text").map((b) => b.text).join("\n");
+  const end = text.lastIndexOf("}");
+  for (let i = text.lastIndexOf("{", end); i >= 0; i = text.lastIndexOf("{", i - 1)) {
+    try { return JSON.parse(text.slice(i, end + 1)); } catch (e) { /* keep widening */ }
+  }
+  throw new Error("The agent did not return a usable answer. Try again.");
+}
+
+async function agent(payload) {
+  const { kind, lead = {}, text = "" } = payload;
   const key = read(K.key, "");
   if (!key) { const e = new Error("Add your Claude API key in Settings."); e.status = 401; throw e; }
-  const prompt = buildPrompt(kind, lead, text);
+  const prompt = GTM_PROMPTS[kind] ? GTM_PROMPTS[kind](payload) : buildPrompt(kind, lead, text);
   if (!prompt) throw new Error("Unknown agent.");
   const model = read(K.model, "") || "claude-opus-5-5";
   const client = new Anthropic({ apiKey: key, dangerouslyAllowBrowser: true });
+  const messages = [{ role: "user", content: prompt }];
   const params = {
-    model, max_tokens: 4000, output_config: { effort: "low" },
-    system: `You are part of OmniGrow's sales team. Use ONLY the facts in the sales brief and the lead. Never invent facts about the business, results, prices or customer names. If facts are thin, say so. Reply with one JSON object and nothing else.\n\nSALES BRIEF:\n${read(K.brief, DEFAULT_BRIEF)}`,
-    messages: [{ role: "user", content: prompt }],
+    model, max_tokens: 8000, output_config: { effort: "low" },
+    system: `You are part of OmniGrow's sales team. Use ONLY the facts in the sales brief, the lead and pages you find with web search. Never invent facts about a business, results, prices or customer names. If facts are thin, say so. End your reply with one JSON object.\n\nSALES BRIEF:\n${read(K.brief, DEFAULT_BRIEF)}`,
+    messages,
   };
+  if (WEB[kind]) params.tools = [{ type: "web_search_20260318", name: "web_search", max_uses: WEB[kind], user_location: { type: "approximate", country: "IN" } }];
   try {
-    const msg = FALLBACK_MODELS.includes(model)
-      ? await client.beta.messages.create({ ...params, betas: ["server-side-fallback-2026-07-01"], fallbacks: "default" })
-      : await client.messages.create(params);
-    if (msg.stop_reason === "refusal") throw new Error("The agent declined this request. Try rewording the notes.");
-    return parseJson(msg.content.filter((b) => b.type === "text").map((b) => b.text).join(""));
+    let msg;
+    for (let turn = 0; turn < 4; turn++) {
+      msg = FALLBACK_MODELS.includes(model)
+        ? await client.beta.messages.create({ ...params, betas: ["server-side-fallback-2026-07-01"], fallbacks: "default" })
+        : await client.messages.create(params);
+      if (msg.stop_reason !== "pause_turn") break;
+      messages.push({ role: "assistant", content: msg.content }); // long web searches pause; send back to continue
+    }
+    if (msg.stop_reason === "refusal") throw new Error("The agent declined this request. Try rewording it.");
+    const searchError = msg.content.find((b) => b.type === "web_search_tool_result" && b.content && !Array.isArray(b.content));
+    if (searchError && !msg.content.some((b) => b.type === "text" && b.text.includes("{"))) throw new Error("Web search failed (" + (searchError.content.error_code || "error") + "). Check that web search is turned on for your organization in the Claude Console.");
+    return lastJson(msg.content);
   } catch (e) {
     if (e instanceof Anthropic.AuthenticationError) { const x = new Error("Your Claude API key was rejected. Check it in Settings."); x.status = 401; throw x; }
     if (e instanceof Anthropic.RateLimitError) throw new Error("Too many requests. Wait a minute and try again.");
@@ -110,7 +147,7 @@ window.OG = {
   call,
   settings: () => ({ key: read(K.key, ""), model: read(K.model, "") || "claude-opus-5-5" }),
   saveSettings: (key, model) => { write(K.key, key); write(K.model, model); },
-  backup: () => JSON.stringify({ leads: read(K.leads, {}), brief: read(K.brief, null) }, null, 1),
-  restore: (txt) => { const d = JSON.parse(txt); if (!d.leads || typeof d.leads !== "object") throw new Error("That file isn't a pipeline backup."); write(K.leads, d.leads); if (d.brief) write(K.brief, d.brief); },
+  backup: () => JSON.stringify({ leads: read(K.leads, {}), brief: read(K.brief, null), queue: read("og_queue", []), feed: read("og_feed", []) }, null, 1),
+  restore: (txt) => { const d = JSON.parse(txt); if (!d.leads || typeof d.leads !== "object") throw new Error("That file isn't a pipeline backup."); write(K.leads, d.leads); if (d.brief) write(K.brief, d.brief); if (Array.isArray(d.queue)) write("og_queue", d.queue); if (Array.isArray(d.feed)) write("og_feed", d.feed); },
 };
 window.OGresolve(window.OG);

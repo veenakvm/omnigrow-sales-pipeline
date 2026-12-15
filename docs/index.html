@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>OmniGrow sales pipeline</title>
-<meta name="description" content="A sales pipeline board for OmniGrow where leads move through stages from New to Won. Each lead opens a panel where AI agents research and score it, draft email, WhatsApp and LinkedIn outreach, write follow-ups and suggest replies. Looks like a Kanban CRM board on a deep green header, with a weekly report and an editable sales brief.">
+<meta name="description" content="Includes an 8-agent GTM engine with an approval queue. A sales pipeline board for OmniGrow where leads move through stages from New to Won. Each lead opens a panel where AI agents research and score it, draft email, WhatsApp and LinkedIn outreach, write follow-ups and suggest replies. Looks like a Kanban CRM board on a deep green header, with a weekly report and an editable sales brief.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
@@ -70,6 +70,29 @@ textarea{resize:vertical}
 .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px}
 .warn{background:light-dark(#fff2ef,#2a1814);border-left:4px solid var(--coral);padding:10px 12px;border-radius:6px;font-size:14px;margin-bottom:12px}
 .rep{white-space:pre-wrap}
+.gtm{border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:20px}
+.gh{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap}
+.gh h2{font-size:26px}.gh span{color:var(--mute);font-size:14px}
+.gctl{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;margin-top:12px}
+.gctl label{min-width:150px}.gctl input,.gctl select{display:block;width:100%;margin-top:4px;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--card)}
+.gg{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr) minmax(0,1fr);gap:16px;margin-top:14px}
+.gg h3{font-size:17px;margin-bottom:8px}
+@media(max-width:900px){.gg{grid-template-columns:minmax(0,1fr)}}
+.ag{display:flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin-bottom:6px;background:var(--card)}
+.ag>div{flex:1}.ag b{display:block;font-size:15px}.ag small{color:var(--mute);font-size:13px}
+.pill{font-size:12px;font-weight:600;padding:2px 8px;border-radius:99px;background:var(--line);color:var(--mute)}
+.pill.running{background:var(--lime);color:var(--green)}.pill.done{background:var(--green);color:#fff}.pill.error{background:var(--coral);color:#fff}
+button.sm{min-height:36px;padding:6px 12px;font-size:14px}
+.qtabs{display:flex;gap:6px;margin-bottom:8px}.qtabs button{min-height:36px;padding:6px 12px;font-size:14px;background:var(--col);color:inherit}
+.qtabs button.on{background:var(--green);color:#fff}.qtabs span{opacity:.8}
+.qi{border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-bottom:8px;background:var(--card)}
+.qi header{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.qi small{color:var(--mute);font-size:13px}
+.qi .sc{margin:0 0 0 auto}.tag{font-size:12px;font-weight:600;text-transform:none;background:var(--col);padding:2px 8px;border-radius:6px}
+.qt{white-space:pre-wrap;font-size:15px;margin-top:6px;max-height:220px;overflow:auto;border-radius:6px}
+.qt[contenteditable=true]{outline:2px solid var(--coral);padding:6px}
+.qi .row{margin-top:8px}
+#feed{list-style:none;margin:0;padding:0;font-size:14px;max-height:520px;overflow:auto}
+#feed li{padding:6px 0;border-bottom:1px solid var(--line)}#feed time{color:var(--mute);font-variant-numeric:tabular-nums}
 @media(max-width:600px){dialog{max-height:100vh;height:100vh;border-radius:0}}
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
 </style>
@@ -91,6 +114,21 @@ textarea{resize:vertical}
 </div></header>
 <main><div class="wrap">
   <div id="warn"></div>
+  <section class="gtm">
+    <div class="gh"><h2>GTM engine</h2><span>Agents: <b id="gState">idle</b></span></div>
+    <div class="gctl">
+      <label>Segment<select id="gSeg"></select></label>
+      <label>City<input id="gCity" value="Bengaluru"></label>
+      <label>Leads per run<select id="gCount"><option>3</option><option selected>5</option><option>10</option></select></label>
+      <button class="pri" id="gRun">Run all</button>
+    </div>
+    <p class="note">Run all: Scout finds leads, Researcher scores them, Writer drafts, Editor tightens, Scorer grades, Follow-up agent drafts what's due. Content agent and AI search checker run from their own Run buttons. Agents work while this page is open. Nothing is sent until you approve and send it yourself.</p>
+    <div class="gg">
+      <div><h3>Agents</h3><div id="agents"></div></div>
+      <div><h3>Drafts</h3><div class="qtabs" id="qTabs"></div><div id="queue"></div></div>
+      <div><h3>Activity</h3><ul id="feed"></ul></div>
+    </div>
+  </section>
   <div id="due"></div>
   <div class="board" id="board"><p class="empty">Loading leads…</p></div>
   <p class="note">The agents use Claude and only see what is saved on a lead and in the sales brief. They don't browse the web. To find new leads, research them in Claude and paste them in with Paste many. Leads are saved in this browser only.</p>
@@ -348,6 +386,138 @@ $("bBrief").addEventListener("click",briefForm);
 $("bRep").addEventListener("click",reportForm);
 $("bExp").addEventListener("click",exportCsv);
 $("bOut").addEventListener("click",()=>lock(""));
+
+/* ---------- GTM engine: 8 agents, approval queue, activity feed ---------- */
+const AG=[["scout","Scout","Finds leads and buying signals on the web"],["research","Researcher","Account brief and fit score"],["writer","Writer","First message in your voice"],["edit","Editor","Cuts the AI tells"],["score","Scorer","Grades every draft out of 100"],["content","Content agent","LinkedIn post drafts"],["aisearch","AI search checker","Is OmniGrow recommended?"],["follow","Follow-up agent","Drafts the follow-ups that are due"]];
+const agState={};
+const lsGet=(k,d)=>{try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}};
+const lsSet=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+let queue=lsGet("og_queue",[]),feed=lsGet("og_feed",[]),qTab="needs",running=false;
+const hhmm=t=>{const d=new Date(t);return String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0")};
+function log(agent,text){feed.unshift({t:Date.now(),agent,text});feed=feed.slice(0,80);lsSet("og_feed",feed);renderFeed()}
+function setAg(k,st){agState[k]=st;renderAgents()}
+function addQ(item){queue.unshift({id:Math.random().toString(36).slice(2,9),created:Date.now(),status:"needs",...item});lsSet("og_queue",queue);renderQueue()}
+function saveQ(){lsSet("og_queue",queue);renderQueue()}
+const agName=k=>(AG.find(a=>a[0]===k)||[k,"GTM engine"])[1];
+
+function renderAgents(){
+  $("agents").innerHTML=AG.map(([k,n,d])=>{const st=agState[k]||"idle";return `<div class="ag"><div><b>${n}</b><small>${d}</small></div><span class="pill ${st}">${st}</span>${["edit","score"].includes(k)?"":`<button class="sec sm" data-run="${k}" ${running?"disabled":""}>Run</button>`}</div>`}).join("");
+}
+function renderFeed(){
+  $("feed").innerHTML=feed.length?feed.slice(0,25).map(f=>`<li><time>${hhmm(f.t)}</time> <b>${esc(agName(f.agent))}</b> ${esc(f.text)}</li>`).join(""):'<li class="empty">Nothing yet. Press Run all, or run one agent.</li>';
+}
+function renderQueue(){
+  const needs=queue.filter(q=>q.status==="needs"),appr=queue.filter(q=>q.status==="approved");
+  $("qTabs").innerHTML=`<button class="${qTab==="needs"?"on":""}" data-qtab="needs">Needs approval <span>${needs.length}</span></button><button class="${qTab==="approved"?"on":""}" data-qtab="approved">Approved <span>${appr.length}</span></button>`;
+  const list=qTab==="needs"?needs:appr;
+  $("queue").innerHTML=list.length?list.slice(0,40).map(q=>`<article class="qi" data-q="${esc(q.id)}">
+    <header><span class="tag">${esc(q.type)}</span><b>${esc(q.title)}</b>${q.score!=null?`<span class="sc${q.score<70?" lo":""}">${esc(q.score)}/100</span>`:""}</header>
+    <small>${esc(agName(q.agent))}${q.note?" · "+esc(q.note):""}</small>
+    <div class="qt" id="qt_${esc(q.id)}">${esc(q.text)}</div>
+    <div class="row">${q.status==="needs"?`<button class="pri sm" data-qa="approve">Approve</button><button class="sec sm" data-qa="edit">Edit</button><button class="sec sm" data-qa="reject">Reject</button>`:`<button class="pri sm" data-qa="copy">Copy</button>${q.leadId&&q.type!=="report"?`<button class="sec sm" data-qa="sent">I sent it</button>`:""}<button class="sec sm" data-qa="done">Remove</button>`}</div></article>`).join(""):`<p class="empty">${qTab==="needs"?"No drafts waiting. Run the agents to fill this up.":"Approved drafts appear here, ready to copy and send."}</p>`;
+}
+const opts=()=>({segment:$("gSeg").value,city:$("gCity").value.trim()||"Bengaluru",count:Number($("gCount").value)||5});
+const ag=(kind,payload)=>api("/api/agent",{method:"POST",body:JSON.stringify({kind,...payload})});
+
+/* Each step returns quietly on errors after logging them, so Run all keeps going. */
+async function step(k,fn){setAg(k,"running");try{await fn();setAg(k,"done")}catch(e){if(e.message==="Locked"){setAg(k,"idle");throw e}setAg(k,"error");log(k,"Stopped: "+e.message)}}
+
+async function polish(lead,drafts){
+  // Editor then Scorer on a set of drafts. Returns {drafts, scores, changes, reason}.
+  let ed={},sc={};
+  await step("edit",async()=>{ed=await ag("edit",{drafts});for(const k of Object.keys(drafts))if(typeof ed[k]==="string"&&ed[k].trim())drafts[k]=ed[k];log("edit",(lead?lead.company+": ":"")+(ed.changes||"edited"))});
+  await step("score",async()=>{sc=await ag("score",{drafts,lead});log("score",(lead?lead.company+": ":"")+Object.keys(drafts).filter(k=>typeof sc[k]==="number").map(k=>k+" "+sc[k]).join(", ")+(sc.reason?" · "+sc.reason:""))});
+  return {drafts,sc};
+}
+async function runScout(){
+  await step("scout",async()=>{
+    const o=opts();log("scout",`Searching for ${o.count} ${o.segment.toLowerCase()} leads in ${o.city}…`);
+    const r=await ag("scout",{...o,exclude:leads.map(l=>l.company)});
+    const have=new Set(leads.map(l=>l.company.toLowerCase().trim()));let n=0;
+    for(const x of (r.leads||[])){if(!x.company||have.has(x.company.toLowerCase().trim()))continue;
+      await createLead({company:x.company,city:x.city||o.city,segment:SEGS.includes(x.segment)?x.segment:o.segment,contact:x.contact||"",source:/^https:\/\//.test(x.source||"")?x.source:"",notes:x.signal?"Signal: "+x.signal:""});
+      have.add(x.company.toLowerCase().trim());n++;log("scout",`${x.company}: ${x.signal||"found"}`)}
+    log("scout",`Added ${n} new lead${n===1?"":"s"}.`);
+  });
+}
+async function runResearch(limit=5){
+  await step("research",async()=>{
+    const todo=leads.filter(l=>(l.stage||"New")==="New"&&!l.score).slice(0,limit);
+    if(!todo.length){log("research","No new leads to research.");return}
+    for(const l of todo){const r=await ag("research",{lead:l});
+      await saveLead(l.id,{score:String(Math.max(1,Math.min(5,Number(r.score)||1))),pain:r.pain||"",bestModule:r.bestModule||"",hook:r.hook||"",decisionMaker:l.decisionMaker||r.decisionMaker||"",next:r.next||"",stage:"Researched",notes:[l.notes,r.signal?"Signal: "+r.signal:""].filter(Boolean).join("\n")});
+      log("research",`${l.company}: fit ${r.score}/5. ${r.pain||""}`)}
+  });
+}
+async function runWriter(limit=3){
+  const queued=new Set(queue.filter(q=>q.type==="email"&&q.status!=="rejected").map(q=>q.leadId));
+  const todo=leads.filter(l=>l.stage==="Researched"&&Number(l.score)>=4&&!queued.has(l.id)).sort((a,b)=>b.score-a.score).slice(0,limit);
+  if(!todo.length){setAg("writer","done");log("writer","No researched leads scored 4 or 5 without drafts.");return}
+  for(const l of todo){
+    let d=null;
+    await step("writer",async()=>{const r=await ag("outreach",{lead:l});d={emailSubject:r.emailSubject||"",emailBody:r.emailBody||"",whatsapp:r.whatsapp||"",linkedin:r.linkedin||""};log("writer",`${l.company}: drafted email, WhatsApp and LinkedIn note`)});
+    if(!d)continue;
+    const {drafts,sc}=await polish(l,d);
+    await saveLead(l.id,{drafts:{...l.drafts,...drafts}});
+    addQ({agent:"writer",type:"email",leadId:l.id,title:l.company,text:`Subject: ${drafts.emailSubject}\n\n${drafts.emailBody}`,score:sc.emailBody??null,note:sc.reason||""});
+    addQ({agent:"writer",type:"whatsapp",leadId:l.id,title:l.company,text:drafts.whatsapp,score:sc.whatsapp??null});
+    addQ({agent:"writer",type:"linkedin",leadId:l.id,title:l.company,text:drafts.linkedin,score:sc.linkedin??null});
+  }
+}
+async function runFollow(){
+  const due=dueList();
+  if(!due.length){setAg("follow","done");log("follow","No follow-ups due today.");return}
+  for(const {l,day} of due){
+    if(queue.some(q=>q.type==="follow-up"&&q.leadId===l.id&&q.status==="needs"))continue;
+    let d=null;
+    await step("follow",async()=>{const r=await ag("follow",{lead:l});d={followup:r.followup||""};log("follow",`${l.company}: day ${day} follow-up drafted`)});
+    if(!d)continue;
+    const {drafts,sc}=await polish(l,d);
+    addQ({agent:"follow",type:"follow-up",leadId:l.id,title:`${l.company} (day ${day})`,text:drafts.followup,score:sc.followup??null,note:l.channel||""});
+  }
+}
+async function runContent(){
+  let d=null;const o=opts();
+  await step("content",async()=>{const r=await ag("content",{segment:o.segment.toLowerCase(),topic:""});d={post:r.post||""};log("content",`Drafted a post: ${r.title||"LinkedIn post"}`);d.title=r.title});
+  if(!d)return;const title=d.title||"LinkedIn post";delete d.title;
+  const {drafts,sc}=await polish(null,d);
+  addQ({agent:"content",type:"post",title,text:drafts.post,score:sc.post??null});
+}
+async function runAiSearch(){
+  await step("aisearch",async()=>{
+    const o=opts();const question=`What is the best CRM and lead management software for ${o.segment.toLowerCase()}s in ${o.city}, India?`;
+    log("aisearch",`Asking: "${question}"`);
+    const r=await ag("aisearch",{question});
+    const txt=`Question: ${question}\n\n${(r.answer||[]).map((a,i)=>`${i+1}. ${a}`).join("\n")}\n\nOmniGrow mentioned: ${r.omnigrowMentioned?"yes":"no"}\n\nWhat to do: ${r.suggestion||""}`;
+    log("aisearch",r.omnigrowMentioned?"OmniGrow is mentioned.":`Flagged: competitors named (${(r.competitors||[]).slice(0,4).join(", ")}), OmniGrow is not.`);
+    addQ({agent:"aisearch",type:"report",title:"AI search check",text:txt,score:null});
+  });
+}
+const RUN={scout:runScout,research:()=>runResearch(),writer:()=>runWriter(),follow:runFollow,content:runContent,aisearch:runAiSearch};
+async function runAgents(list){
+  if(running)return;running=true;$("gRun").disabled=true;$("gState").textContent="running";renderAgents();
+  try{for(const k of list)await RUN[k]();if(list.length>1)log("engine","Run finished. Check Needs approval.")}catch(e){}
+  finally{running=false;$("gRun").disabled=false;$("gState").textContent="idle";renderAgents();render()}
+}
+$("gRun").addEventListener("click",()=>runAgents(["scout","research","writer","follow"]));
+$("gSeg").innerHTML=SEGS.filter(s=>s!=="Other").map(s=>`<option>${s}</option>`).join("");
+document.addEventListener("click",async e=>{
+  const r=e.target.closest("[data-run]");if(r){runAgents([r.dataset.run]);return}
+  const t=e.target.closest("[data-qtab]");if(t){qTab=t.dataset.qtab;renderQueue();return}
+  const a=e.target.closest("[data-qa]");if(!a)return;
+  const id=a.closest("[data-q]").dataset.q,q=queue.find(x=>x.id===id);if(!q)return;const act=a.dataset.qa;
+  if(act==="edit"){const box=$("qt_"+id);if(box.isContentEditable){q.text=box.innerText;box.contentEditable="false";a.textContent="Edit";saveQ()}else{box.contentEditable="true";box.focus();a.textContent="Save"}return}
+  if(act==="approve"){const box=$("qt_"+id);if(box.isContentEditable)q.text=box.innerText;q.status="approved";saveQ();log(q.agent,`Approved: ${q.title} (${q.type})`);return}
+  if(act==="reject"){q.status="rejected";saveQ();log(q.agent,`Rejected: ${q.title} (${q.type})`);return}
+  if(act==="done"){queue=queue.filter(x=>x.id!==id);saveQ();return}
+  if(act==="copy"){navigator.clipboard.writeText(q.text).then(()=>log(q.agent,`Copied: ${q.title} (${q.type})`)).catch(()=>{});return}
+  if(act==="sent"){const l=leads.find(x=>x.id===q.leadId);if(!l)return;
+    const first=["New","Researched"].includes(l.stage||"New");
+    const ch={email:"Email",whatsapp:"WhatsApp",linkedin:"LinkedIn"}[q.type]||l.channel||"";
+    await saveLead(l.id,first?{stage:"Contacted",lastContact:today(),followups:0,channel:ch,next:"Day 3 follow-up"}:{lastContact:today(),followups:(Number(l.followups)||0)+(q.type==="follow-up"?1:0)});
+    queue=queue.filter(x=>x.id!==id);saveQ();log(q.agent,`Sent: ${q.title} (${q.type})`);return}
+});
+renderAgents();renderFeed();renderQueue();
 
 /* ---------- start ---------- */
 load();window.OGready.then(og=>{if(!og.settings().key)lock("")})

@@ -11,6 +11,25 @@ The agents only write drafts. You copy each one and send it yourself, then press
 
 The app is password-protected, and the AI key stays on the server.
 
+## GTM engine (GitHub Pages version)
+
+The live page has a **GTM engine** panel with 8 agents:
+
+| Agent | What it does | Uses web search |
+| --- | --- | --- |
+| Scout | Finds new businesses for the chosen segment and city, with a buying signal and source link | Yes |
+| Researcher | Scores fit 1-5, names the main pain, best module and hook | Yes, up to 3 searches |
+| Writer | Drafts email, WhatsApp and LinkedIn messages for leads scored 4-5 | No |
+| Editor | Cuts AI-sounding phrases and extra words | No |
+| Scorer | Grades each draft out of 100 | No |
+| Content agent | Drafts a LinkedIn post for the segment | No |
+| AI search checker | Checks which tools are recommended for "best CRM for <segment> in <city>" and whether OmniGrow is named | Yes |
+| Follow-up agent | Drafts the day 3, 7 and 14 follow-ups that are due | No |
+
+**Run all** runs Scout → Researcher → Writer → Editor → Scorer → Follow-up. Every draft lands in **Needs approval**. You approve, edit or reject it, copy it, send it yourself, then press **I sent it**. The agents run while the page is open. There's no background schedule without a server.
+
+Web search must be allowed for your organization in the Claude Console (Settings → Privacy, or ask your admin). It costs $10 per 1,000 searches plus tokens.
+
 ## Option A: run it straight from GitHub (GitHub Pages)
 
 The `docs/` folder is a version that runs on GitHub Pages with no server:
